@@ -134,6 +134,7 @@
         </p>
         <div class="drop-btns">
           <button id="dropPickBtn" class="primary" type="button">📂 Escolher arquivo .m3u do PC</button>
+          <button id="dropNewBtn" type="button">✨ Criar lista do zero</button>
         </div>
       </div>
     </section>
@@ -437,6 +438,19 @@
       if (f) loadText(await f.text());
     };
 
+    $('dropNewBtn').onclick = () => {
+      items = [];
+      selected.clear();
+      activeCat = ALL;
+      page = 1;
+      $('dropzone').classList.add('hidden');
+      $('workspace').classList.remove('hidden');
+      $('addItemBtn').classList.remove('hidden');
+      $('dedupBtn').classList.remove('hidden');
+      $('exportBtn').classList.remove('hidden');
+      refreshAll();
+      openEdit(-1);
+    };
     $('addItemBtn').onclick = () => openEdit(-1);
     $('catSearch').oninput = renderCats;
     let st;
