@@ -61,13 +61,14 @@
     }
     .cat-list { flex: 1; overflow-y: auto; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
     .cat-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--text-sec);
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 7px 9px; border-radius: 8px; cursor: pointer; font-size: 13px; color: var(--text-sec);
     }
     .cat-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
     .cat-item.active { background: rgba(229,9,20,0.18); color: #fff; font-weight: 600; }
-    .cat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cat-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cat-count { font-size: 11.5px; opacity: 0.75; flex-shrink: 0; }
+    .cat-mini { padding: 2px 6px; font-size: 11px; border-radius: 6px; flex-shrink: 0; }
     .cat-tools { display: flex; gap: 6px; flex-wrap: wrap; }
     .cat-tools button { flex: 1; padding: 6px 8px; font-size: 12px; }
 
@@ -295,8 +296,28 @@
       const addRow = (key, label, count) => {
         const li = document.createElement('li');
         li.className = 'cat-item' + (activeCat === key ? ' active' : '');
-        li.innerHTML = `<span class="cat-name"></span><span class="cat-count">${count}</span>`;
-        li.querySelector('.cat-name').textContent = label;
+        const spName = document.createElement('span');
+        spName.className = 'cat-name';
+        spName.textContent = label;
+        const spCount = document.createElement('span');
+        spCount.className = 'cat-count';
+        spCount.textContent = count;
+        li.append(spName, spCount);
+        if (key !== ALL) {
+          const ren = document.createElement('button');
+          ren.type = 'button';
+          ren.className = 'cat-mini';
+          ren.textContent = '✏';
+          ren.title = 'Renomear categoria';
+          ren.onclick = (e) => { e.stopPropagation(); renameCategory(key); };
+          const del = document.createElement('button');
+          del.type = 'button';
+          del.className = 'cat-mini danger';
+          del.textContent = '🗑';
+          del.title = 'Excluir categoria';
+          del.onclick = (e) => { e.stopPropagation(); deleteCategory(key); };
+          li.append(ren, del);
+        }
         li.onclick = () => { activeCat = key; page = 1; renderCats(); applyFilter(); };
         list.appendChild(li);
       };
@@ -513,26 +534,29 @@
       refreshAll();
     };
 
-    $('renameCatBtn').onclick = () => {
-      if (activeCat === ALL) return;
-      const novo = prompt(`Renomear "${activeCat}" para:`, activeCat);
-      if (!novo || !novo.trim() || novo.trim() === activeCat) return;
+    function renameCategory(cat) {
+      if (!cat || cat === ALL) return;
+      const novo = prompt(`Renomear "${cat}" para:`, cat);
+      if (!novo || !novo.trim() || novo.trim() === cat) return;
       const g = novo.trim();
-      if (customCats.has(activeCat)) { customCats.delete(activeCat); customCats.add(g); }
-      for (const it of items) if (it.group === activeCat) it.group = g;
-      activeCat = g;
+      if (customCats.has(cat)) { customCats.delete(cat); customCats.add(g); }
+      for (const it of items) if (it.group === cat) it.group = g;
+      if (activeCat === cat) activeCat = g;
       refreshAll();
-    };
+    }
 
-    $('delCatBtn').onclick = () => {
-      if (activeCat === ALL) return;
-      if (!confirm(`Excluir a categoria "${activeCat}" e todos os itens dela?`)) return;
-      customCats.delete(activeCat);
-      items = items.filter((it) => it.group !== activeCat);
-      activeCat = ALL;
+    function deleteCategory(cat) {
+      if (!cat || cat === ALL) return;
+      if (!confirm(`Excluir a categoria "${cat}" e todos os itens dela?`)) return;
+      customCats.delete(cat);
+      items = items.filter((it) => it.group !== cat);
+      if (activeCat === cat) activeCat = ALL;
       selected.clear();
       refreshAll();
-    };
+    }
+
+    $('renameCatBtn').onclick = () => renameCategory(activeCat);
+    $('delCatBtn').onclick = () => deleteCategory(activeCat);
 
     $('dedupBtn').onclick = () => {
       const seen = new Set();
