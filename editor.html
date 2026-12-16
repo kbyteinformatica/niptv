@@ -167,7 +167,7 @@
                 <th>Nome</th>
                 <th>Categoria</th>
                 <th>Link</th>
-                <th style="width:130px">Ações</th>
+                <th style="width:190px">Ações</th>
               </tr>
             </thead>
             <tbody id="tbody"></tbody>
@@ -362,6 +362,17 @@
 
         const tdAct = document.createElement('td');
         tdAct.className = 'row-actions';
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.textContent = '📋 Copiar';
+        copyBtn.title = 'Copiar link do stream';
+        copyBtn.disabled = !it.url;
+        copyBtn.onclick = () => {
+          if (!it.url) return;
+          navigator.clipboard?.writeText(it.url).catch(() => {});
+          copyBtn.textContent = '✓ Copiado';
+          setTimeout(() => { copyBtn.textContent = '📋 Copiar'; }, 1500);
+        };
         const editBtn = document.createElement('button');
         editBtn.type = 'button';
         editBtn.textContent = '✏ Editar';
@@ -375,7 +386,7 @@
           selected.delete(it.id);
           refreshAll();
         };
-        tdAct.append(editBtn, delBtn);
+        tdAct.append(copyBtn, editBtn, delBtn);
 
         tr.append(tdChk, tdLogo, tdName, tdGroup, tdUrl, tdAct);
         tb.appendChild(tr);
