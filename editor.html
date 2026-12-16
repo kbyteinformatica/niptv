@@ -78,6 +78,9 @@
       padding: 10px 16px; border-bottom: 1px solid var(--border); background: rgba(17,22,34,0.6);
     }
     .toolbar input.search { flex: 1; min-width: 200px; }
+    .type-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+    .type-pills button { padding: 6px 11px; font-size: 12px; border-radius: 99px; }
+    .type-pills button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     .stats { font-size: 12.5px; color: var(--text-sec); }
 
     .table-wrap { flex: 1; overflow: auto; }
@@ -153,6 +156,12 @@
 
       <main class="content">
         <div class="toolbar">
+          <div id="typePills" class="type-pills">
+            <button type="button" data-t="all" class="active">Todos</button>
+            <button type="button" data-t="live">TV ao vivo</button>
+            <button type="button" data-t="movie">Filmes</button>
+            <button type="button" data-t="series">Séries</button>
+          </div>
           <input id="itemSearch" class="search" placeholder="Buscar por nome, categoria ou link…">
           <span id="stats" class="stats">0 itens</span>
           <button id="moveSelBtn" type="button" class="hidden">📁 Mover selecionados</button>
@@ -217,7 +226,16 @@
     let customCats = new Set();
     let nextId = 1;
     let activeCat = ALL;
+    let activeType = 'all';
     let page = 1;
+
+    function detectType(url, group) {
+      const u = (url || '').toLowerCase();
+      if (u.includes('/movie/')) return 'movie';
+      if (u.includes('/series/')) return 'series';
+      if (/\.(mp4|mkv|avi)(\?|$)/.test(u)) return /s[ée]rie/i.test(group || '') ? 'series' : 'movie';
+      return 'live';
+    }
     let filtered = [];
     let selected = new Set();
     let editingIndex = -1;
@@ -334,6 +352,7 @@
     function applyFilter() {
       const q = $('itemSearch').value.trim().toLowerCase();
       filtered = items.filter((it) => {
+        if (activeType !== 'all' && detectType(it.url, it.group) !== activeType) return false;
         if (activeCat !== ALL && it.group !== activeCat) return false;
         if (!q) return true;
         return it.name.toLowerCase().includes(q) || it.group.toLowerCase().includes(q) || it.url.toLowerCase().includes(q);
@@ -501,6 +520,14 @@
       activeCat = g;
       page = 1;
       refreshAll();
+    };
+    $('typePills').onclick = (e) => {
+      const b = e.target.closest('button[data-t]');
+      if (!b) return;
+      activeType = b.dataset.t;
+      for (const x of $('typePills').children) x.classList.toggle('active', x === b);
+      page = 1;
+      applyFilter();
     };
     $('addItemBtn').onclick = () => openEdit(-1);
     $('catSearch').oninput = renderCats;
