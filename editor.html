@@ -142,6 +142,7 @@
     <section id="workspace" class="workspace hidden">
       <aside class="sidebar">
         <input id="catSearch" placeholder="Filtrar categoria…">
+        <button id="addCatBtn" type="button" class="primary" style="width:100%">+ Nova categoria</button>
         <ul id="catList" class="cat-list"></ul>
         <div class="cat-tools">
           <button id="renameCatBtn" type="button" title="Renomear categoria selecionada">✏ Renomear</button>
@@ -187,12 +188,17 @@
   <!-- Modal Editar / Novo Item -->
   <div id="editModal" class="modal hidden">
     <div class="modal-card">
-      <h2 id="editTitle">Editar item</h2>
+      <h2 id="editTitle">Novo canal</h2>
       <div class="field"><label>Nome do canal ou filme</label><input id="fName" autocomplete="off" placeholder="Ex: Globo HD, ESPN, Matrix"></div>
-      <div class="field"><label>Categoria (pasta)</label><input id="fGroup" autocomplete="off" placeholder="Ex: TV Aberta, Esportes, Filmes"></div>
-      <div class="field"><label>Link do vídeo (obrigatório)</label><input id="fUrl" autocomplete="off" placeholder="Ex: http://servidor.com/canal.m3u8 ou .mp4"></div>
-      <div class="field"><label>Imagem / Logo (opcional)</label><input id="fLogo" autocomplete="off" placeholder="https://.../logo.png (pode deixar vazio)"></div>
-      <div class="field"><label>ID do guia EPG (opcional)</label><input id="fTvgId" autocomplete="off" placeholder="Pode deixar em branco"></div>
+      <div class="field"><label>Categoria</label><input id="fGroup" autocomplete="off" placeholder="Ex: TV Aberta, Esportes, Filmes"></div>
+      <div class="field"><label>Link do vídeo (opcional — pode colocar depois)</label><input id="fUrl" autocomplete="off" placeholder="http://... (ou deixe em branco por enquanto)"></div>
+      <details style="font-size:12.5px;color:var(--text-sec);">
+        <summary style="cursor:pointer;margin-bottom:8px;">Opções avançadas (Logo / EPG)</summary>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div class="field"><label>Imagem / Logo (opcional)</label><input id="fLogo" autocomplete="off" placeholder="https://.../logo.png"></div>
+          <div class="field"><label>ID do guia EPG (opcional)</label><input id="fTvgId" autocomplete="off" placeholder="Opcional"></div>
+        </div>
+      </details>
       <div class="modal-foot">
         <button id="editCancelBtn" type="button">Cancelar</button>
         <button id="editSaveBtn" type="button" class="primary">Salvar</button>
@@ -206,7 +212,8 @@
     const PAGE_SIZE = 100;
     const ALL = '__ALL__';
 
-    let items = []; // { id, name, group, logo, tvgId, tvgName, url, extraAttrs }
+    let items = []; // { id, name, group, logo, tvgId, tvgName, url }
+    let customCats = new Set();
     let nextId = 1;
     let activeCat = ALL;
     let page = 1;
@@ -279,6 +286,7 @@
 
     function renderCats() {
       const counts = new Map();
+      for (const c of customCats) counts.set(c, 0);
       for (const it of items) counts.set(it.group, (counts.get(it.group) || 0) + 1);
       const q = $('catSearch').value.trim().toLowerCase();
       const list = $('catList');
@@ -349,8 +357,8 @@
         tdGroup.textContent = it.group;
         const tdUrl = document.createElement('td');
         tdUrl.className = 'url-cell';
-        tdUrl.title = it.url;
-        tdUrl.textContent = it.url;
+        tdUrl.title = it.url || '';
+        tdUrl.textContent = it.url || '(sem link ainda)';
 
         const tdAct = document.createElement('td');
         tdAct.className = 'row-actions';
@@ -395,13 +403,14 @@
       const idx = items.findIndex((x) => x.id === id);
       editingIndex = idx;
       const it = idx >= 0 ? items[idx] : { name: '', group: activeCat === ALL ? '' : activeCat, logo: '', tvgId: '', url: '' };
-      $('editTitle').textContent = idx >= 0 ? 'Editar item' : 'Novo item';
+      $('editTitle').textContent = idx >= 0 ? 'Editar canal' : 'Novo canal';
       $('fName').value = it.name;
       $('fGroup').value = it.group === 'Sem categoria' ? '' : it.group;
       $('fLogo').value = it.logo || '';
       $('fTvgId').value = it.tvgId || '';
-      $('fUrl').value = it.url;
+      $('fUrl').value = it.url || '';
       $('editModal').classList.remove('hidden');
+      setTimeout(() => $('fName').focus(), 20);
     }
 
     $('editCancelBtn').onclick = () => $('editModal').classList.add('hidden');
@@ -411,7 +420,7 @@
       const logo = $('fLogo').value.trim();
       const tvgId = $('fTvgId').value.trim();
       const url = $('fUrl').value.trim();
-      if (!url) { alert('Informe a URL do stream.'); return; }
+      if (group !== 'Sem categoria') customCats.add(group);
       if (editingIndex >= 0) {
         Object.assign(items[editingIndex], { name, group, logo, tvgId, tvgName: name, url });
       } else {
@@ -440,16 +449,26 @@
 
     $('dropNewBtn').onclick = () => {
       items = [];
+      customCats.clear();
       selected.clear();
       activeCat = ALL;
       page = 1;
       $('dropzone').classList.add('hidden');
       $('workspace').classList.remove('hidden');
       $('addItemBtn').classList.remove('hidden');
+      $('addItemBtn').textContent = '+ Novo canal';
       $('dedupBtn').classList.remove('hidden');
       $('exportBtn').classList.remove('hidden');
       refreshAll();
-      openEdit(-1);
+    };
+    $('addCatBtn').onclick = () => {
+      const nome = prompt('Nome da nova categoria (ex: TV Aberta, Esportes, Filmes):');
+      if (!nome || !nome.trim()) return;
+      const g = nome.trim();
+      customCats.add(g);
+      activeCat = g;
+      page = 1;
+      refreshAll();
     };
     $('addItemBtn').onclick = () => openEdit(-1);
     $('catSearch').oninput = renderCats;
@@ -488,6 +507,7 @@
       const novo = prompt(`Renomear "${activeCat}" para:`, activeCat);
       if (!novo || !novo.trim() || novo.trim() === activeCat) return;
       const g = novo.trim();
+      if (customCats.has(activeCat)) { customCats.delete(activeCat); customCats.add(g); }
       for (const it of items) if (it.group === activeCat) it.group = g;
       activeCat = g;
       refreshAll();
@@ -495,7 +515,8 @@
 
     $('delCatBtn').onclick = () => {
       if (activeCat === ALL) return;
-      if (!confirm(`Excluir TODOS os itens da categoria "${activeCat}"?`)) return;
+      if (!confirm(`Excluir a categoria "${activeCat}" e todos os itens dela?`)) return;
+      customCats.delete(activeCat);
       items = items.filter((it) => it.group !== activeCat);
       activeCat = ALL;
       selected.clear();
