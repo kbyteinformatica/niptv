@@ -188,11 +188,11 @@
   <div id="editModal" class="modal hidden">
     <div class="modal-card">
       <h2 id="editTitle">Editar item</h2>
-      <div class="field"><label>Nome</label><input id="fName"></div>
-      <div class="field"><label>Categoria (group-title)</label><input id="fGroup"></div>
-      <div class="field"><label>Logo (tvg-logo)</label><input id="fLogo"></div>
-      <div class="field"><label>TVG-ID (tvg-id)</label><input id="fTvgId"></div>
-      <div class="field"><label>URL do stream</label><input id="fUrl"></div>
+      <div class="field"><label>Nome do canal ou filme</label><input id="fName" autocomplete="off" placeholder="Ex: Globo HD, ESPN, Matrix"></div>
+      <div class="field"><label>Categoria (pasta)</label><input id="fGroup" autocomplete="off" placeholder="Ex: TV Aberta, Esportes, Filmes"></div>
+      <div class="field"><label>Link do vídeo (obrigatório)</label><input id="fUrl" autocomplete="off" placeholder="Ex: http://servidor.com/canal.m3u8 ou .mp4"></div>
+      <div class="field"><label>Imagem / Logo (opcional)</label><input id="fLogo" autocomplete="off" placeholder="https://.../logo.png (pode deixar vazio)"></div>
+      <div class="field"><label>ID do guia EPG (opcional)</label><input id="fTvgId" autocomplete="off" placeholder="Pode deixar em branco"></div>
       <div class="modal-foot">
         <button id="editCancelBtn" type="button">Cancelar</button>
         <button id="editSaveBtn" type="button" class="primary">Salvar</button>
