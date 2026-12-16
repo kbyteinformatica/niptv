@@ -139,6 +139,7 @@
           Arraste um arquivo <code>.m3u</code> aqui ou clique abaixo para começar.
         </p>
         <div class="drop-btns">
+          <button id="resumeBtn" class="primary hidden" type="button">💾 Continuar lista salva</button>
           <button id="dropPickBtn" class="primary" type="button">📂 Escolher arquivo .m3u do PC</button>
           <button id="dropNewBtn" type="button">✨ Criar lista do zero</button>
         </div>
@@ -232,6 +233,37 @@
     let activeCat = ALL;
     let activeType = 'all';
     let page = 1;
+
+    /* ---------- Auto-save em IndexedDB (aguenta listas grandes) ---------- */
+    function openDb() {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open('m3u_editor_db', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('draft');
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    }
+    let saveTimer = null;
+    function scheduleAutoSave() {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        try {
+          const d = await openDb();
+          const tx = d.transaction('draft', 'readwrite');
+          tx.objectStore('draft').put({ items, customCats: [...customCats], savedAt: Date.now() }, 'current');
+        } catch (_) {}
+      }, 400);
+    }
+    async function loadDraft() {
+      try {
+        const d = await openDb();
+        return await new Promise((res) => {
+          const r = d.transaction('draft').objectStore('draft').get('current');
+          r.onsuccess = () => res(r.result || null);
+          r.onerror = () => res(null);
+        });
+      } catch (_) { return null; }
+    }
 
     function detectType(url, group) {
       const u = (url || '').toLowerCase();
@@ -468,7 +500,7 @@
       syncPasteBtn();
     }
 
-    function refreshAll() { renderCats(); applyFilter(); }
+    function refreshAll() { renderCats(); applyFilter(); scheduleAutoSave(); }
 
     function openEdit(id) {
       const idx = items.findIndex((x) => x.id === id);
@@ -662,6 +694,31 @@
       alert(removed ? `Removidos ${removed} itens com link repetido.` : 'Nenhum link repetido encontrado.');
       refreshAll();
     };
+
+    (async function initDraft() {
+      const draft = await loadDraft();
+      if (draft && ((draft.items && draft.items.length) || (draft.customCats && draft.customCats.length))) {
+        const btn = $('resumeBtn');
+        btn.textContent = `💾 Continuar lista salva (${(draft.items || []).length.toLocaleString('pt-BR')} itens)`;
+        btn.classList.remove('hidden');
+        $('dropPickBtn').classList.remove('primary');
+        btn.onclick = () => {
+          items = (draft.items || []).map((x) => ({ ...x, id: nextId++ }));
+          customCats = new Set(draft.customCats || []);
+          selected.clear();
+          activeCat = ALL;
+          page = 1;
+          $('dropzone').classList.add('hidden');
+          $('workspace').classList.remove('hidden');
+          $('addItemBtn').classList.remove('hidden');
+          $('addItemBtn').textContent = '+ Novo canal';
+          $('dedupBtn').classList.remove('hidden');
+          $('exportBtn').classList.remove('hidden');
+          renderCats();
+          applyFilter();
+        };
+      }
+    })();
 
     $('exportBtn').onclick = () => {
       const blob = new Blob([buildM3U()], { type: 'audio/x-mpegurl;charset=utf-8' });
