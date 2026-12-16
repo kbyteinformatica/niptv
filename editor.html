@@ -122,8 +122,10 @@
       </div>
       <div class="actions">
         <button id="openFileBtn" type="button">📂 Abrir .m3u</button>
-        <button id="addItemBtn" type="button" class="hidden">+ Novo item</button>
+        <button id="addItemBtn" type="button" class="hidden">+ Novo canal</button>
+        <button id="pasteItemsBtn" type="button" class="hidden">📥 Colar canais</button>
         <button id="dedupBtn" type="button" class="hidden" title="Remover itens com link repetido">🧹 Remover duplicados</button>
+        <button id="exportSelBtn" type="button" class="hidden" title="Baixar apenas os itens marcados">⬇ Baixar marcados</button>
         <button id="exportBtn" type="button" class="primary hidden">⬇ Baixar .m3u</button>
         <input type="file" id="fileInput" accept=".m3u,.m3u8,.txt" hidden>
       </div>
@@ -164,6 +166,8 @@
           </div>
           <input id="itemSearch" class="search" placeholder="Buscar por nome, categoria ou link…">
           <span id="stats" class="stats">0 itens</span>
+          <button id="selAllFilteredBtn" type="button" title="Selecionar todos os itens filtrados">☑ Marcar todos</button>
+          <button id="copySelBtn" type="button" class="hidden">📋 Copiar</button>
           <button id="moveSelBtn" type="button" class="hidden">📁 Mover selecionados</button>
           <button id="delSelBtn" type="button" class="danger hidden">🗑 Excluir selecionados</button>
         </div>
@@ -274,9 +278,9 @@
 
     function escAttr(s) { return String(s || '').replace(/"/g, "'"); }
 
-    function buildM3U() {
+    function buildM3U(list = items) {
       const out = ['#EXTM3U'];
-      for (const it of items) {
+      for (const it of list) {
         const attrs = [];
         if (it.tvgId) attrs.push(`tvg-id="${escAttr(it.tvgId)}"`);
         attrs.push(`tvg-name="${escAttr(it.tvgName || it.name)}"`);
@@ -287,6 +291,17 @@
       }
       return out.join('\n') + '\n';
     }
+
+    function getClip() {
+      try { return JSON.parse(localStorage.getItem('m3u_clipboard') || '[]'); } catch (_) { return []; }
+    }
+    function syncPasteBtn() {
+      const n = getClip().length;
+      const inWorkspace = !$('workspace').classList.contains('hidden');
+      $('pasteItemsBtn').classList.toggle('hidden', !inWorkspace || n === 0);
+      if (n > 0) $('pasteItemsBtn').textContent = `📥 Colar (${n})`;
+    }
+    window.addEventListener('storage', (e) => { if (e.key === 'm3u_clipboard') syncPasteBtn(); });
 
     function loadText(text) {
       const parsed = parseM3U(text);
@@ -443,9 +458,14 @@
 
     function syncSelectionButtons() {
       const has = selected.size > 0;
+      $('copySelBtn').classList.toggle('hidden', !has);
       $('delSelBtn').classList.toggle('hidden', !has);
       $('moveSelBtn').classList.toggle('hidden', !has);
+      $('exportSelBtn').classList.toggle('hidden', !has);
+      $('copySelBtn').textContent = `📋 Copiar (${selected.size})`;
       $('delSelBtn').textContent = `🗑 Excluir (${selected.size})`;
+      $('exportSelBtn').textContent = `⬇ Baixar marcados (${selected.size})`;
+      syncPasteBtn();
     }
 
     function refreshAll() { renderCats(); applyFilter(); }
@@ -543,6 +563,51 @@
         if (e.target.checked) selected.add(it.id); else selected.delete(it.id);
       }
       renderTable();
+    };
+
+    $('selAllFilteredBtn').onclick = () => {
+      const allMarked = filtered.length > 0 && filtered.every((it) => selected.has(it.id));
+      for (const it of filtered) {
+        if (allMarked) selected.delete(it.id); else selected.add(it.id);
+      }
+      renderTable();
+    };
+
+    $('copySelBtn').onclick = () => {
+      const list = items.filter((x) => selected.has(x.id)).map((x) => ({
+        name: x.name, group: x.group, logo: x.logo, tvgId: x.tvgId, tvgName: x.tvgName, url: x.url,
+      }));
+      try {
+        localStorage.setItem('m3u_clipboard', JSON.stringify(list));
+      } catch (e) {
+        alert('Muitos itens para copiar de uma vez pela memória do navegador. Use "⬇ Baixar marcados" para salvar direto em .m3u!');
+        return;
+      }
+      syncPasteBtn();
+      $('copySelBtn').textContent = `✓ Copiados (${list.length})`;
+      setTimeout(syncSelectionButtons, 1600);
+    };
+
+    $('pasteItemsBtn').onclick = () => {
+      const clip = getClip();
+      if (!clip.length) return;
+      const targetGroup = activeCat !== ALL ? activeCat : null;
+      for (const c of clip) {
+        const g = targetGroup || c.group || 'Sem categoria';
+        if (g !== 'Sem categoria') customCats.add(g);
+        items.push({ id: nextId++, name: c.name, group: g, logo: c.logo || '', tvgId: c.tvgId || '', tvgName: c.tvgName || c.name, url: c.url || '' });
+      }
+      refreshAll();
+    };
+
+    $('exportSelBtn').onclick = () => {
+      const list = items.filter((x) => selected.has(x.id));
+      const blob = new Blob([buildM3U(list)], { type: 'audio/x-mpegurl;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'canais-selecionados.m3u';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
 
     $('delSelBtn').onclick = () => {
